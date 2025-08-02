@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Roommate Voice Survey</title>
+</head>
+<body>
+  <h1>🎙️ Voice-Based Roommate Survey</h1>
+
+  <!-- Omnidim Widget Embed -->
+<script id="omnidimension-web-widget" async src="https://backend.omnidim.io/web_widget.js?secret_key=206dff8d55cd07c0a0d03b281d93d942" ></script>
+  <form id="preferenceForm" style="display:none; margin-top: 20px;">
+    <h3>🏠 Room Preferences</h3>
+
+    <label>Do you prefer a room near the window?</label>
+    <input type="checkbox" id="near_window"><br><br>
+
+    <label>Preferred floor:</label>
+    <select id="floor_preference">
+      <option value="">Loading floors...</option>
+    </select><br><br>
+
+    <label>Do you want a roommate?</label>
+    <input type="checkbox" id="wants_roommate" checked><br><br>
+
+    <h3>🚫 Dealbreakers</h3>
+
+    <label><input type="checkbox" name="dealbreakers" value="smoker"> Smoker</label><br>
+    <label><input type="checkbox" name="dealbreakers" value="alcohol"> Alcohol Consumer</label><br>
+    <label><input type="checkbox" name="dealbreakers" value="nonveg"> Non-Vegetarian</label><br>
+    <label><input type="checkbox" name="dealbreakers" value="noisy"> Noisy/Loud</label><br>
+
+    <label>Other/Sensitive Dealbreaker:</label><br>
+    <textarea name="custom_dealbreaker" placeholder="Specify if any personal dealbreakers (optional)"></textarea>
+
+    <button type="submit">Submit All Preferences</button>
+  </form>
+
+<script>
+  // 👀 Polling for when Omnidim finishes and webhook inserts real user
+// Poll every 1.5 seconds up to 15 times to confirm structured profile exists
+async function pollUntilProfileReady() {
+  let attempts = 0;
+  const maxAttempts = 15;
+
+  while (attempts < maxAttempts) {
+    try {
+      const res = await fetch("http://localhost:5000/latest-user-id");
+      const data = await res.json();
+      if (data && data.user_id) {
+        const userId = data.user_id;
+        const checkRes = await fetch(`http://localhost:5000/is-profile-ready/${userId}`);
+        const checkData = await checkRes.json();
+
+        if (checkData.ready) {
+          localStorage.setItem("user_id", userId);
+          document.getElementById("preferenceForm").style.display = "block";
+          console.log("✅ Profile ready, form shown.");
+          return;
+        }
+      }
+    } catch (err) {
+      console.error("❌ Polling error:", err);
+    }
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    attempts++;
+  }
+
+  alert("❌ Profile not ready. Please refresh or try again.");
+}
+
+window.addEventListener("load", pollUntilProfileReady);
+
+
+  // 🌇 Populate floor dropdown
+  document.addEventListener("DOMContentLoaded", async () => {
+    const floorSelect = document.getElementById("floor_preference");
+
+    try {
+      const floorRes = await fetch("http://localhost:5000/available-floors");
+      const floorData = await floorRes.json();
+      floorSelect.innerHTML = "";
+
+      if (floorData.floors.length === 0) {
+        floorSelect.innerHTML = "<option>No floors available</option>";
+      } else {
+        floorData.floors.forEach(floor => {
+          const opt = document.createElement("option");
+          opt.value = floor;
+          opt.textContent = `${floor} Floor`;
+          floorSelect.appendChild(opt);
+        });
+      }
+    } catch (err) {
+      alert("❌ Failed to load floors.");
+      console.error(err);
+    }
+  });
+// 📨 Submit form preferences and trigger matching
+document.getElementById("preferenceForm").addEventListener("submit", async function (e) {
+  e.preventDefault();
+
+  const nearWindow = document.getElementById("near_window").checked;
+  const floorPreference = parseInt(document.getElementById("floor_preference").value);
+  const wantsRoommate = document.getElementById("wants_roommate").checked;
+  const userId = localStorage.getItem("user_id");
+
+  // ✅ Collect dealbreakers
+  const selectedDealbreakers = Array.from(document.querySelectorAll('input[name="dealbreakers"]:checked'))
+    .map(cb => cb.value);
+  const customReason = document.querySelector('textarea[name="custom_dealbreaker"]').value.trim();
+
+  const payload = {
+    user_id: userId,
+    near_window_preference: nearWindow ? 1 : 0,
+    floor_preference: floorPreference,
+    wants_roommate: wantsRoommate ? 1 : 0,
+    dealbreakers: selectedDealbreakers,
+    custom_reason: customReason
+  };
+
+  try {
+    const res = await fetch("http://localhost:5000/submit-preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await res.json();
+    localStorage.setItem("match_result", JSON.stringify(result));
+    // window.location.href = "http://localhost:3000/match";
+    window.location.href = "/match";
+
+  } catch (err) {
+    console.error("❌ Submission failed", err);
+    alert("Something went wrong while submitting.");
+  }
+});
+
+// 📨 Submit form preferences and trigger matching
+document.getElementById("preferenceForm").addEventListener("submit", async function (e) {
+  e.preventDefault();
+
+  const nearWindow = document.getElementById("near_window").checked;
+  const floorPreference = parseInt(document.getElementById("floor_preference").value);
+  const wantsRoommate = document.getElementById("wants_roommate").checked;
+  const userId = localStorage.getItem("user_id");
+
+  const selectedDealbreakers = Array.from(document.querySelectorAll('input[name="dealbreakers"]:checked'))
+    .map(cb => cb.value);
+  const customReason = document.querySelector('textarea[name="custom_dealbreaker"]').value.trim();
+
+  const payload = {
+    user_id: userId,
+    near_window_preference: nearWindow ? 1 : 0,
+    floor_preference: floorPreference,
+    wants_roommate: wantsRoommate ? 1 : 0,
+    dealbreakers: selectedDealbreakers,
+    custom_reason: customReason
+  };
+
+  try {
+    const res = await fetch("http://localhost:5000/submit-preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await res.json();
+    console.log("✅ Match result:", result);
+
+    if (res.ok) {
+      localStorage.setItem("match_result", JSON.stringify(result));
+      window.location.href = "/match";
+    } else {
+      alert("❌ Failed to match. " + (result.error || "Try again."));
+    }
+  } catch (err) {
+    console.error("❌ Submission failed", err);
+    alert("Something went wrong while submitting.");
+  }
+});
+
+</script>
+</body>
+</html>

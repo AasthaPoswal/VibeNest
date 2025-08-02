@@ -1,0 +1,103 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Roommate Voice Survey</title>
+</head>
+<body>
+  <h1>🎙️ Voice-Based Roommate Survey</h1>
+
+  //Omnidim Widget Embed 
+  <script id="omnidimension-web-widget" async src="https://backend.omnidim.io/web_widget.js?secret_key=4fe271bc3e67502bf64b9bde2cf96dd4"></script>
+
+
+  //Step 1: Manual summary input (user can paste Omnidim response)
+  <label for="agentSummary">Paste the final summary from the voice agent here:</label><br>
+  <textarea id="agentSummary" rows="6" cols="80" placeholder="e.g. thanks! you're all set. sending your preferences..."></textarea><br><br>
+
+  <button id="extractBtn">🧠 Extract & Continue</button>
+
+  //Step 2: Room preference form (hidden initially)
+  <form id="preferenceForm" style="display:none; margin-top: 20px;">
+    <h3>🏠 Room Preferences</h3>
+    <label>Do you prefer a room near the window?</label>
+    <input type="checkbox" id="near_window"><br><br>
+
+    <label>Preferred floor:</label>
+    <select id="floor_preference">
+      <option value="1">1st</option>
+      <option value="2">2nd</option>
+      <option value="3">3rd</option>
+    </select><br><br>
+
+    <button type="submit">Submit All Preferences</button>
+  </form>
+
+  <script>
+    let voiceData = null;
+
+    document.getElementById("extractBtn").addEventListener("click", function () {
+      const summary = document.getElementById("agentSummary").value.trim();
+
+      if (!summary) {
+        alert("❗ Please paste the voice agent’s summary first.");
+        return;
+      }
+
+      fetch("http://localhost:5000/extract-summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ summary })
+      })
+        .then(res => res.json())
+        .then(res => {
+          if (res.success) {
+            voiceData = res.data;
+            console.log("✅ Extracted Data:", voiceData);
+            alert("✅ Voice data extracted! Now fill room preferences below.");
+            document.getElementById("preferenceForm").style.display = "block";
+          } else {
+            console.error("⚠️ Extraction failed:", res.error);
+            alert("Extraction failed: " + res.error);
+          }
+        })
+        .catch(err => {
+          console.error("❌ Error during extraction:", err);
+          alert("Something went wrong during extraction.");
+        });
+    });
+
+    // ✅ Submit final form
+    document.getElementById("preferenceForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      const nearWindow = document.getElementById("near_window").checked;
+      const floorPreference = parseInt(document.getElementById("floor_preference").value || "1");
+      const userId = localStorage.getItem('user_id');
+      const fullData = {
+        ...voiceData,
+        near_window_preference: nearWindow,
+        floor_preference: floorPreference,
+        user_id: userId
+      };
+
+      console.log("📤 Submitting to backend:", fullData);
+
+      fetch("http://localhost:5000/submit-profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fullData)
+      })
+        .then(res => res.json())
+        .then(res => {
+          console.log("✅ Backend response:", res);
+          alert(`✅ Match Found!\nRoommate: ${res.match}\nRoom Assigned: ${res.assigned_room}`);
+        })
+        .catch(err => {
+          console.error("❌ Submission failed:", err);
+          alert("Something went wrong while submitting.");
+        });
+    });
+  </script>
+</body>
+</html> -->
